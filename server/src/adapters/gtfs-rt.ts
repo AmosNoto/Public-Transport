@@ -21,6 +21,15 @@ export function gtfsRtAdapter(): SourceAdapter {
 
   async function poll(ctx: AdapterContext) {
     if (stopped || inFlight) return;
+    // A rate-limited key: wait for room in its budget rather than overspend it.
+    const wait = ctx.budget?.wait() ?? 0;
+    if (wait > 0) {
+      ctx.health({ detail: `waiting for room in its key's budget (${ctx.budget!.label})` });
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => poll(ctx), wait * 1000);
+      return;
+    }
+    ctx.budget?.spend();
     inFlight = true;
     lastPoll = Date.now();
     const rt = ctx.source;
@@ -131,7 +140,7 @@ export function gtfsRtAdapter(): SourceAdapter {
     start(ctx) {
       ctxRef = ctx;
       // Spread first polls so hundreds of feeds don't fire at once.
-      timer = setTimeout(() => poll(ctx), Math.random() * 15_000);
+      timer = setTimeout(() => poll(ctx), Math.random() * (ctx.startSpreadS ?? 15) * 1000);
     },
     stop() { stopped = true; if (timer) clearTimeout(timer); },
     poke() {

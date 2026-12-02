@@ -12,6 +12,10 @@ export interface AdapterContext {
   headers: Record<string, string>;
   /** Seconds between polls right now: short while someone is watching, longer otherwise. */
   intervalS(): number;
+  /** Spread the first poll over this many seconds (default 15), so many feeds don't fire at once. */
+  startSpreadS?: number;
+  /** A rate-limited key's shared budget: wait() seconds before polling (0: go), then spend(). */
+  budget?: { wait(): number; spend(): void; label: string };
   /** Deliver a complete snapshot (pollers) or a partial batch (streams) of fixes. */
   emit(fixes: VehicleFix[], complete: boolean): void;
   /** Update this source's health record. */

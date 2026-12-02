@@ -20,6 +20,13 @@ const HOST_HEADERS: Record<string, Record<string, string>> = {
   'api.entur.io': { 'ET-Client-Name': 'afterglow-transit-map' },
 };
 
+/** Hosts whose key always goes the same way, whatever an individual catalog row says. */
+const HOST_AUTH: Record<string, { header?: string; param?: string }> = {
+  // Swiftly: every feed takes the key in the Authorization header (tested); a few catalog rows
+  // list no key or a query parameter.
+  'api.goswift.ly': { header: 'Authorization' },
+};
+
 export interface SkippedFeed {
   id: string;
   provider: string;
@@ -79,10 +86,11 @@ export async function discover(covered: Set<string>, maxBytes: number): Promise<
       const host = new URL(url).hostname;
       const auth = r['urls.authentication_type'];
       const def: RealtimeDef = { id: `rt${r.mdb_source_id}`, kind: 'gtfs-rt', url, provider: r.provider, headers: HOST_HEADERS[host] };
-      if (auth === '1' || auth === '2') {
+      const forced = HOST_AUTH[host];
+      if (forced || auth === '1' || auth === '2') {
         const env = keyEnv(url);
         const name = r['urls.api_key_parameter_name'] || (auth === '2' ? 'Authorization' : 'key');
-        def.key = { env, info: r['urls.authentication_info'] || undefined, ...(auth === '1' ? { param: name } : { header: name }) };
+        def.key = { env, info: r['urls.authentication_info'] || undefined, ...(forced ?? (auth === '1' ? { param: name } : { header: name })) };
         let k = keyed.get(env);
         if (!k) keyed.set(env, (k = { env, host, info: def.key.info, feeds: [] }));
         k.feeds.push({ id: r.mdb_source_id, provider: r.provider, place, country: countryName(cc) });

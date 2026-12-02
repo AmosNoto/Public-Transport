@@ -60,6 +60,9 @@ function pointAt(pl: Polyline, d: number): { lat: number; lon: number } {
 
 export class LiveCity {
   readonly vehicles = new Map<string, VehicleState>();
+  /** Fixes seen, and how many matched a route of the timetable (a mismatched catalog link shows here). */
+  seen = 0;
+  matched = 0;
   /** Stop coordinates by `${feed}:${stop_id}`, loaded for feeds that report progress, not positions. */
   stops: Map<string, [number, number]> | null = null;
   private stopOnShape = new Map<string, { d: number; off: number }>();
@@ -135,6 +138,7 @@ export class LiveCity {
       if (route === undefined && f.routeId) route = ix.routeIdx.get(`${f.feed}:${f.routeId}`);
       // Feeds with no timetable have one stand-in route for all their vehicles.
       if (route === undefined) route = ix.routeIdx.get(`${f.feed}:*`);
+      if (f.tripId || f.routeId) { this.seen++; if (route !== undefined) this.matched++; }
       if (route === undefined) continue; // unknown route: nothing honest to colour it with
       const tripShape = f.tripId !== undefined ? ix.tripShape.get(`${f.feed}:${f.tripId}`) : undefined;
       // Candidate shapes: the trip's own; otherwise (trips added or changed in real time) the

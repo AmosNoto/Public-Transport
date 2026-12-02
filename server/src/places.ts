@@ -14,6 +14,7 @@ import { Worker } from 'node:worker_threads';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { placeName } from './geonames.ts';
+import { budgetFor, type KeyBudget } from './ratelimit.ts';
 import type { Region } from './static/split.ts';
 import type { WebSocket } from 'ws';
 import { config } from './config.ts';
@@ -64,6 +65,8 @@ export class Place {
   readonly history = new History(config.historyMinutes * 60, config.historyStepS);
   /** Some source reports progress between stops rather than coordinates (needs stop positions). */
   progress = false;
+  /** Rate-limited keys this place's sources share (their slow idle cycle sets how long counts hold). */
+  readonly budgets = new Set<KeyBudget>();
   /** Compact glow, built on first request. */
   glowBin?: Buffer;
   waiters: (() => void)[] = [];
@@ -89,12 +92,20 @@ export class Place {
     this.glowBin = undefined;
   }
 
+  /** How long a raw position counts as live: longer for feeds polled slowly to share a rate limit. */
+  get liveWindowS(): number {
+    let w = LIVE_WINDOW_S;
+    for (const b of this.budgets) w = Math.max(w, b.idleIntervalS() * 1.3);
+    return w;
+  }
+
   liveCount(now = Date.now() / 1000): number {
     if (this.live) return this.live.activeCount(now);
+    const window = this.liveWindowS;
     let n = 0;
     const b = this.box;
     for (const f of this.raw.values()) {
-      if (now - f.ts >= LIVE_WINDOW_S) continue;
+      if (now - f.ts >= window) continue;
       // Vehicles reporting no trip or route are out of service (in a depot, deadheading); feeds
       // with no timetable often send neither, so there every vehicle counts.
       if (!f.tripId && !f.routeId && !this.def.positionsOnly) continue;
@@ -194,10 +205,17 @@ export class Places {
     const req = sourceRequest(src);
     if (!req) { h.state = 'no-key'; h.detail = `set ${src.key!.env} to enable (see KEYS.md)`; return; }
     const { url, headers } = req;
+    // A key with a rate limit: all its sources share one budget, watched places first.
+    const budget = src.key ? budgetFor(src.key.env) : null;
+    const watched = () => [...entry.places].some((q) => q.subscribers.size > 0);
+    const me = { watched };
+    if (budget) { budget.add(me); for (const q of entry.places) q.budgets.add(budget); }
     const a = src.kind === 'hsl-mqtt' ? hslMqttAdapter() : gtfsRtAdapter();
     a.start({
       cityId: p.def.id, feed, source: src, url, headers,
-      intervalS: () => ([...entry.places].some((q) => q.subscribers.size) ? config.pollIntervalS : config.idlePollIntervalS),
+      intervalS: () => (budget ? budget.intervalFor(me) : watched() ? config.pollIntervalS : config.idlePollIntervalS),
+      startSpreadS: budget ? Math.min(600, budget.intervalFor(me)) : undefined,
+      budget: budget ?? undefined,
       emit: (fixes) => { for (const q of entry.places) this.onFixes(q, fixes); },
       health: (patch) => Object.assign(h, patch),
     });
@@ -319,10 +337,16 @@ export class Places {
   private tick() {
     const now = Date.now() / 1000;
     for (const p of this.all.values()) {
-      for (const [k, f] of p.raw) if (now - f.ts > FORGET_S) p.raw.delete(k);
+      const forget = Math.max(FORGET_S, p.liveWindowS + 60);
+      for (const [k, f] of p.raw) if (now - f.ts > forget) p.raw.delete(k);
       p.history.trim(now);
       if (p.def.positionsOnly) this.locate(p);
       if (!p.live) continue;
+      // Vehicles in service that match none of the timetable's trips or routes: say so in diagnostics.
+      if (p.live.seen > 200 && p.live.matched / p.live.seen < 0.2) {
+        const pct = Math.round((100 * p.live.matched) / p.live.seen);
+        for (const f of p.def.feeds) for (const h of this.sourcesOf(f)) if (h.state === 'ok') h.detail = `only ${pct}% of vehicles match the timetable (wrong timetable linked?)`;
+      }
       if (p.subscribers.size) p.lastUsed = now;
       else if (now - p.lastUsed > LINGER_S && !p.loading) { this.unload(p); continue; }
       for (const fb of p.fallbacks) {

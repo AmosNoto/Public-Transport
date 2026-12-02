@@ -10,6 +10,13 @@ Its feeds start polling right away, and the diagnostics view (`#diagnostics`) sh
 
 Checked by hand: each key below was tested live, and its licence read.
 
+### Los Angeles: `KEY_API_GOSWIFT_LY`
+
+- LA Metro bus. Sign up: https://goswift.ly/realtime-api-key
+- Licence: [LA Metro open GTFS; live positions via Swiftly](https://developer.metro.net/gtfs-schedule-data/)
+- LA Metro rail. Sign up: https://goswift.ly/realtime-api-key
+- Licence: [LA Metro open GTFS; live positions via Swiftly](https://developer.metro.net/gtfs-schedule-data/)
+
 ### San Francisco Bay Area: `KEY_API_511_ORG`
 
 - 511 SF Bay (regional). Sign up: https://511.org/open-data/token
@@ -21,10 +28,18 @@ Checked by hand: each key below was tested live, and its licence read.
 download a day. Run only one copy of the app per key, or ask 511 for a higher limit. With the key set, this city replaces
 the catalog's separate Bay Area entries (Muni, Caltrain, VTA, Marin Transit, SF Bay Ferry and others).
 
-## What the catalog lists (generated 2026-11-23)
+**Swiftly (`KEY_API_GOSWIFT_LY`): Los Angeles and about 55 catalog places.** One free key covers every Swiftly feed, but
+the default limit is 100 requests per 15 minutes for all of them together. Afterglow shares that budget: the place you are
+watching gets most of it (an update every ~15–30 s), the rest rotate slowly (each every several minutes), and requests are
+logged to disk so restarts cannot overspend. Set `KEY_API_GOSWIFT_LY_RATE=requests/seconds` if Swiftly raises your limit.
+Swiftly's API licence (https://www.goswift.ly/api-license) allows displaying its data in your app, but also asks for end-user
+terms with the same restrictions, no charging for access, and not reformatting or redistributing the data: read it before
+putting the app online for others.
 
-From the [Mobility Database](https://mobilitydatabase.org) catalog: 317 places with vehicle positions beyond the curated cities,
-213 of them keyless. 123 more feeds need one of the 20 keys below. One key usually covers every feed on its host.
+## What the catalog lists (generated 2026-12-02)
+
+From the [Mobility Database](https://mobilitydatabase.org) catalog: 321 places with vehicle positions beyond the curated cities,
+214 of them keyless. 126 more feeds need one of the 22 keys below. One key usually covers every feed on its host.
 
 These come from the catalog and have **not** been tested with real keys (I have none). Treat the sign-up links
 and feed counts as the catalog's claim; the diagnostics view is the check once a key is set.
@@ -33,7 +48,7 @@ Regenerate this file from the current catalog with `npm run keys`.
 
 | Variable | Feeds | Host | Sign up |
 |---|---:|---|---|
-| `KEY_API_GOSWIFT_LY` | 54 | api.goswift.ly | [link](https://goswift.ly/realtime-api-key) |
+| `KEY_API_GOSWIFT_LY` | 55 | api.goswift.ly | [link](https://goswift.ly/realtime-api-key) |
 | `KEY_OPENDATA_SAMTRAFIKEN_SE` | 30 | opendata.samtrafiken.se | [link](https://developer.trafiklab.se/register) |
 | `KEY_EXO_CHRONO_SAEIV_COM` | 9 | exo.chrono-saeiv.com | [link](https://exo.quebec/fr/a-propos/donnees-ouvertes/FormulaireDemandeAcces) |
 | `KEY_DATA_WALTTI_FI` | 4 | data.waltti.fi | [link](https://opendata.waltti.fi/getting-started#api-tokens) |
@@ -53,6 +68,8 @@ Regenerate this file from the current catalog with `npm run keys`.
 | `KEY_GTFSAPI_TRANSLINK_CA` | 1 | gtfsapi.translink.ca | [link](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/register) |
 | `KEY_GTFSPUBLIC_METRARR_COM` | 1 | gtfspublic.metrarr.com | [link](https://metra.com/developers) |
 | `KEY_API_MODESHIFT_COM` | 1 | api.modeshift.com | [link](https://forms.office.com/e/EJ8tXaYFmV) |
+| `KEY_DTS_BACKEND_TRANSPORTSTACK_IN` | 1 | dts-backend.transportstack.in | [link](https://delhi.transportstack.in/data-services/datadetails/7) |
+| `KEY_API_MANAGEMENT_OPENDATA_PRODUCTION_AZURE_API_NET` | 1 | api-management-opendata-production.azure-api.net | [link](https://api-management-opendata-production.developer.azure-api.net/signup) |
 
 ## Feeds per key
 
@@ -79,7 +96,6 @@ Regenerate this file from the current catalog with `npm run keys`.
 - Merrimack Valley Regional Transit Authority (MVRTA) (Massachusetts, United States)
 - TheBus (Hawaii, United States)
 - Qline Detroit (Detroit, Michigan, United States)
-- LA Metro (Los Angeles, California, United States)
 - Gunnison Valley Transportation Authority (RTA) (Colorado, United States)
 - Ellensburg Central Transit (Ellensburg, Washington, United States)
 - Bay Town Trolley (Panama City, Florida, United States)
@@ -107,6 +123,8 @@ Regenerate this file from the current catalog with `npm run keys`.
 - Eastern Sierra Transit Authority (Bishop, California, United States)
 - Benton Area Transportation (Corvallis, Oregon, United States)
 - Asheville Rides Transit (Asheville, North Carolina, United States)
+- South Portland (Portland, Maine, United States)
+- Pioneer Valley Transit Authority (Massachusetts, United States)
 - Alexandria Transit Company (DASH) (Alexandria, Virginia, United States)
 - Maryland Transit Administration (MTA) Metro (Maryland, United States)
 - Maryland Transit Administration (MTA) Commuter Bus (Maryland, United States)
@@ -227,6 +245,14 @@ Regenerate this file from the current catalog with `npm run keys`.
 ### `KEY_API_MODESHIFT_COM`
 
 - Blagoevgrad Municipality Modeshift (Blagoevgrad, Blagoevgrad, Bulgaria)
+
+### `KEY_DTS_BACKEND_TRANSPORTSTACK_IN`
+
+- Delhi Buses (Delhi, Delhi, India)
+
+### `KEY_API_MANAGEMENT_OPENDATA_PRODUCTION_AZURE_API_NET`
+
+- Société Régionale Wallonne du Transport (Belgium)
 
 ## Not keys, but worth knowing
 

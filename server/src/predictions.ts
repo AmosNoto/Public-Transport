@@ -8,6 +8,7 @@
 import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 import { config } from './config.ts';
 import { sourceRequest } from './adapters/request.ts';
+import { budgetFor } from './ratelimit.ts';
 import type { FeedDef, RealtimeDef } from './types.ts';
 
 const { FeedMessage, TripDescriptor, TripUpdate } = GtfsRealtimeBindings.transit_realtime;
@@ -89,6 +90,13 @@ async function fetchSource(feed: FeedDef, src: RealtimeDef): Promise<void> {
   h.lastTry = Date.now() / 1000;
   const req = sourceRequest(src);
   if (!req) { h.state = 'no-key'; h.detail = `set ${src.key!.env}`; return; }
+  // A rate-limited key (Swiftly): predictions share the budget with vehicle positions.
+  const budget = src.key ? budgetFor(src.key.env) : null;
+  if (budget) {
+    const wait = budget.wait();
+    if (wait > 0) { h.state = 'error'; h.detail = `waiting for room in its key's budget (${budget.label})`; h.retryAt = Date.now() / 1000 + wait; return; }
+    budget.spend();
+  }
   try {
     const res = await fetch(req.url, { headers: { 'User-Agent': config.userAgent, ...req.headers }, signal: AbortSignal.timeout(15_000) });
     if (!res.ok) {
@@ -113,7 +121,8 @@ export function refresh(feed: FeedDef): Promise<void> {
   const now = Date.now() / 1000;
   const jobs = (feed.predictions ?? []).map((src) => {
     const copy = store.get(feed.id)?.get(src.id);
-    const ttl = Math.max(PREDICTION_TTL_S, src.minIntervalS ?? 0);
+    // Rate-limited keys: at most once a minute, so predictions don't starve the vehicle feeds.
+    const ttl = Math.max(PREDICTION_TTL_S, src.minIntervalS ?? 0, src.key && budgetFor(src.key.env) ? 60 : 0);
     // Fresh enough, tried a moment ago (a feed whose header time lags), or backing off.
     const h = predictionHealth.get(src.id);
     if ((copy && now - copy.at < ttl) || now - (h?.lastTry ?? 0) < ttl || now < (h?.retryAt ?? 0)) return Promise.resolve();

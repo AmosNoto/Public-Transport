@@ -7,7 +7,7 @@ import { config } from '../config.ts';
 import { allCityDefs } from '../cities/index.ts';
 import { discover } from '../catalog/mobilitydb.ts';
 
-const curatedKeyed = allCityDefs().filter((c) => c.requires?.length);
+const curatedKeyed = allCityDefs().filter((c) => c.requires?.length || c.feeds.some((f) => f.realtime?.some((r) => r.key)));
 const covered = new Set(allCityDefs().flatMap((c) => c.feeds.flatMap((f) => f.mdb ?? [])));
 const d = await discover(covered, config.maxStaticBytes);
 const date = new Date().toISOString().slice(0, 10);
@@ -28,7 +28,7 @@ const lines = [
   'Checked by hand: each key below was tested live, and its licence read.',
   '',
   ...curatedKeyed.flatMap((c) => [
-    `### ${c.name}: \`${c.requires!.join('`, `')}\``,
+    `### ${c.name}: \`${[...new Set([...(c.requires ?? []), ...c.feeds.flatMap((f) => (f.realtime ?? []).flatMap((r) => (r.key ? [r.key.env] : [])))])].join('`, `')}\``,
     '',
     ...c.feeds.flatMap((f) => [
       `- ${f.agency}. Sign up: ${f.realtime?.find((r) => r.key?.info)?.key?.info ?? '–'}`,
@@ -41,6 +41,14 @@ const lines = [
   "511's default limit is 60 requests an hour per key, so Afterglow polls every 75 s (48 an hour) plus one timetable",
   'download a day. Run only one copy of the app per key, or ask 511 for a higher limit. With the key set, this city replaces',
   "the catalog's separate Bay Area entries (Muni, Caltrain, VTA, Marin Transit, SF Bay Ferry and others).",
+  '',
+  '**Swiftly (`KEY_API_GOSWIFT_LY`): Los Angeles and about 55 catalog places.** One free key covers every Swiftly feed, but',
+  'the default limit is 100 requests per 15 minutes for all of them together. Afterglow shares that budget: the place you are',
+  'watching gets most of it (an update every ~15–30 s), the rest rotate slowly (each every several minutes), and requests are',
+  'logged to disk so restarts cannot overspend. Set `KEY_API_GOSWIFT_LY_RATE=requests/seconds` if Swiftly raises your limit.',
+  "Swiftly's API licence (https://www.goswift.ly/api-license) allows displaying its data in your app, but also asks for end-user",
+  'terms with the same restrictions, no charging for access, and not reformatting or redistributing the data: read it before',
+  'putting the app online for others.',
   '',
   `## What the catalog lists (generated ${date})`,
   '',

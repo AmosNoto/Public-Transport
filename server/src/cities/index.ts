@@ -164,6 +164,40 @@ export function allCityDefs(): CityDef[] {
       }],
     },
     {
+      // Los Angeles: LA Metro's own bus and rail timetables, with live positions from Swiftly (one
+      // free key covers both). The catalog links Swiftly's bus feed to the rail timetable, so
+      // nothing matched; this pairs each feed with its own. Without the key it runs from the
+      // timetables. Swiftly's limit (100 requests / 15 min for all its feeds) is shared through
+      // the key's budget (ratelimit.ts).
+      source: 'curated',
+      id: 'losangeles', name: 'Los Angeles', region: 'LA Metro', country: 'United States', tz: 'America/Los_Angeles',
+      origin: { lon: -118.2437, lat: 34.0522 },
+      feeds: [
+        ['lametro-bus', 'bus', 'gtfs_bus', 'weekly-updated-service', 'lametro', ['29', '1574', '1575']],
+        ['lametro-rail', 'rail', 'gtfs_rail', 'master', 'lametro-rail', ['30']],
+      ].map(([id, kind, repo, branch, agency, mdb]) => ({
+        id: id as string, agency: `LA Metro ${kind}`,
+        mdb: mdb as string[],
+        static: `https://gitlab.com/LACMTA/${repo}/-/raw/${branch}/${repo}.zip`,
+        staticAlt: `https://gitlab.com/LACMTA/${repo}/raw/master/${repo}.zip`,
+        realtime: [{
+          id: id as string, kind: 'gtfs-rt' as const, url: `https://api.goswift.ly/real-time/${agency}/gtfs-rt-vehicle-positions`,
+          provider: `LA Metro ${kind} (via Swiftly)`,
+          key: { env: 'KEY_API_GOSWIFT_LY', header: 'Authorization', info: 'https://goswift.ly/realtime-api-key' },
+        }],
+        // Trip updates for "Near you" departures (fetched only when asked, within the same budget).
+        predictions: [{
+          id: `${id}-tu`, kind: 'gtfs-rt' as const, url: `https://api.goswift.ly/real-time/${agency}/gtfs-rt-trip-updates`,
+          provider: `LA Metro ${kind} predictions (via Swiftly)`,
+          key: { env: 'KEY_API_GOSWIFT_LY', header: 'Authorization', info: 'https://goswift.ly/realtime-api-key' },
+        }],
+        // LA Metro publishes these openly (developer.metro.net) but names no licence; live positions
+        // come through Swiftly's API licence.
+        license: { name: 'LA Metro open GTFS; live positions via Swiftly', url: 'https://developer.metro.net/gtfs-schedule-data/' },
+        attribution: 'Los Angeles County Metropolitan Transportation Authority',
+      })),
+    },
+    {
       // The whole Bay Area from 511 SF Bay's regional feeds: one timetable and one realtime feed
       // covering ~38 agencies (Muni, BART, AC Transit, VTA, Caltrain, SamTrans, ferries…), with
       // operator-prefixed ids. Needs a free 511 key, whose default limit is 60 requests an hour,
